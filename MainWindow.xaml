@@ -93,7 +93,7 @@
             <Grid x:Name="CardContent" SizeChanged="CardContent_SizeChanged">
 
                 <!-- Arka plan: bulanık albüm kapağı -->
-                <Rectangle x:Name="Backdrop" Margin="-90" Opacity="0.55">
+                <Rectangle x:Name="Backdrop" Margin="-90" Opacity="0.55" CacheMode="BitmapCache">
                     <Rectangle.Effect>
                         <BlurEffect Radius="70" KernelType="Gaussian" RenderingBias="Performance" />
                     </Rectangle.Effect>
@@ -140,7 +140,8 @@
                     <Canvas x:Name="Deck" Grid.Row="1" Width="380" Height="322">
 
                         <!-- Albüm rengine göre parıltı -->
-                        <Ellipse x:Name="Glow" Canvas.Left="30" Canvas.Top="16" Width="290" Height="290" Opacity="0.5">
+                        <Ellipse x:Name="Glow" Canvas.Left="30" Canvas.Top="16" Width="290" Height="290" Opacity="0.5"
+                                 CacheMode="BitmapCache">
                             <Ellipse.Effect>
                                 <BlurEffect Radius="60" />
                             </Ellipse.Effect>
@@ -160,7 +161,7 @@
 
                         <!-- Plak (dönen kısım) -->
                         <Grid x:Name="Record" Canvas.Left="30" Canvas.Top="16" Width="290" Height="290"
-                              RenderTransformOrigin="0.5,0.5">
+                              RenderTransformOrigin="0.5,0.5" CacheMode="BitmapCache">
                             <Grid.RenderTransform>
                                 <RotateTransform x:Name="RecordRotate" />
                             </Grid.RenderTransform>
@@ -208,7 +209,7 @@
                             <Grid.Clip>
                                 <EllipseGeometry Center="145,145" RadiusX="145" RadiusY="145" />
                             </Grid.Clip>
-                            <Path x:Name="Sheen">
+                            <Path x:Name="Sheen" CacheMode="BitmapCache">
                                 <Path.Effect>
                                     <BlurEffect Radius="14" />
                                 </Path.Effect>
@@ -337,8 +338,12 @@
                               Cursor="Hand" MouseLeftButtonDown="Progress_MouseLeftButtonDown">
                             <Border x:Name="ProgressTrack" Height="4" CornerRadius="2" Background="#2EFFFFFF"
                                     VerticalAlignment="Center" />
-                            <Border x:Name="ProgressFill" Height="4" CornerRadius="2" Width="0"
-                                    HorizontalAlignment="Left" VerticalAlignment="Center" />
+                            <Border x:Name="ProgressFill" Height="4" CornerRadius="2"
+                                    VerticalAlignment="Center" RenderTransformOrigin="0,0.5">
+                                <Border.RenderTransform>
+                                    <ScaleTransform x:Name="ProgressScale" ScaleX="0" />
+                                </Border.RenderTransform>
+                            </Border>
                         </Grid>
                         <Grid Margin="0,1,0,0">
                             <TextBlock x:Name="PositionText" Text="0:00" Foreground="#80FFFFFF" FontSize="11" />

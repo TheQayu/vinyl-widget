@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private const double ArmStart = 16;
     private const double ArmEnd = 30;
     private const double RecordSpeed = 200; // 33⅓ RPM = 200°/sn
+    private const double MinFrameInterval = 1.0 / 80; // 144 Hz'de 72 fps, 60 Hz'de 60 fps
 
     private static readonly Color DefaultAccent = Color.FromRgb(0xE0, 0x7A, 0x4F);
 
@@ -76,7 +77,7 @@ public partial class MainWindow : Window
         BuildVolumeTicks();
         KnobDot.Fill = _accent;
 
-        RootScale.ScaleX = RootScale.ScaleY = _settings.Scale;
+        SetUiScale(_settings.Scale);
         Topmost = _settings.Topmost;
         UpdatePinVisual();
         ApplyControlsVisibility(_settings.ShowControls, animate: false);
@@ -263,6 +264,11 @@ public partial class MainWindow : Window
     private void OnFrame(object? sender, EventArgs e)
     {
         double now = _clock.Elapsed.TotalSeconds;
+
+        // Yüksek yenileme hızlı ekranlarda (144 Hz vb.) her kareyi çizmek gereksiz CPU harcar.
+        // 72 fps civarı akıcı görünür ve CPU'yu fazla yormaz.
+        if (now - _lastFrame < MinFrameInterval) return;
+
         double dt = Math.Clamp(now - _lastFrame, 0, 0.1);
         _lastFrame = now;
 
@@ -277,7 +283,8 @@ public partial class MainWindow : Window
         // İlerleme
         var pos = CurrentPosition();
         double progress = _duration.TotalSeconds > 0 ? Math.Clamp(pos.TotalSeconds / _duration.TotalSeconds, 0, 1) : 0;
-        ProgressFill.Width = ProgressTrack.ActualWidth * progress;
+        // Width yerine ölçek: pencerenin yerleşimini (layout) her karede yeniden hesaplatmaz.
+        if (Math.Abs(ProgressScale.ScaleX - progress) > 0.0005) ProgressScale.ScaleX = progress;
 
         int second = (int)pos.TotalSeconds;
         if (second != _shownSecond)
@@ -291,13 +298,18 @@ public partial class MainWindow : Window
         double armTarget = _isPlaying ? ArmStart + (ArmEnd - ArmStart) * progress : ArmRest;
         if (!_draggingArm)
             _armAngle += (armTarget - _armAngle) * (1 - Math.Exp(-3.2 * dt));
-        ArmRotate.Angle = _armAngle;
+        if (Math.Abs(ArmRotate.Angle - _armAngle) > 0.03) ArmRotate.Angle = _armAngle;
 
         // Kalkık kol daha uzun gölge bırakır.
         double liftTarget = !_draggingArm && _isPlaying && Math.Abs(armTarget - _armAngle) < 1.5 ? 0 : 1;
         _armLift += (liftTarget - _armLift) * (1 - Math.Exp(-6 * dt));
-        ArmShadow.ShadowDepth = 3 + 9 * _armLift;
-        ArmShadow.BlurRadius = 5 + 9 * _armLift;
+        if (Math.Abs(liftTarget - _armLift) < 0.005) _armLift = liftTarget;
+        double depth = 3 + 9 * _armLift;
+        if (Math.Abs(ArmShadow.ShadowDepth - depth) > 0.05)
+        {
+            ArmShadow.ShadowDepth = depth;
+            ArmShadow.BlurRadius = 5 + 9 * _armLift;
+        }
 
         // Her şey durduysa render döngüsünü bırak (CPU harcamasın).
         bool idle = !_isPlaying && !_draggingArm && _recordSpeed == 0
@@ -731,7 +743,7 @@ public partial class MainWindow : Window
         // Ctrl + tekerlek: widget boyutu
         if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
         double scale = Math.Clamp(RootScale.ScaleX + (e.Delta > 0 ? 0.05 : -0.05), 0.6, 1.5);
-        RootScale.ScaleX = RootScale.ScaleY = scale;
+        SetUiScale(scale);
         e.Handled = true;
     }
 
@@ -752,7 +764,15 @@ public partial class MainWindow : Window
         UpdatePinVisual();
     }
 
-    private void MenuResetSize_Click(object sender, RoutedEventArgs e) => RootScale.ScaleX = RootScale.ScaleY = 1;
+    private void MenuResetSize_Click(object sender, RoutedEventArgs e) => SetUiScale(1);
+
+    /// <summary>Widget ölçeğini ayarlar; önbelleğe alınmış katmanları da o çözünürlükte yeniden üretir.</summary>
+    private void SetUiScale(double scale)
+    {
+        RootScale.ScaleX = RootScale.ScaleY = scale;
+        foreach (UIElement el in new UIElement[] { Backdrop, Glow, Record, Sheen })
+            el.CacheMode = new BitmapCache(Math.Max(1, scale));
+    }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
